@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settlement Lens | Review</title>
+<style>
+body{margin:auto;max-width:1080px;padding:4%;background:#f0f4f6;color:#152e44;font:15px system-ui}
+header,section,article{background:white;padding:24px;border-radius:16px;margin-bottom:16px}
+header{background:#102b40;color:white;border-top:5px solid #29cfb0}
+h1{font-size:clamp(28px,5vw,44px);margin:10px 0;letter-spacing:-1px}
+small{letter-spacing:2px;color:#6fe6ca}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+strong{display:block;font-size:25px;margin-top:8px}section{overflow:auto}
+button,select,input{background:white;color:inherit;border:1px solid #ccd8dd;border-radius:8px;padding:10px;margin:4px;cursor:pointer}
+button{background:#126c64;color:white}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:12px;border-bottom:1px solid #e8eef2}
+:is(td,th):nth-child(-n+3){text-align:left}tr:hover{background:#f4faf9}
+.bar{display:grid;grid-template-columns:140px 1fr 48px;align-items:center;margin:12px 0}
+i{background:#1d9886;height:12px;border-radius:4px}b{text-align:right}
+</style>
+<header><small>FINANCE OPERATIONS &nbsp; / &nbsp; SYNTHETIC DATA</small>
+<h1>Settlement Lens</h1>Closed batch · COUNT_HERE orders · INR</header>
+<section><select id="channel" aria-label="Channel"><option value="">All channels</option></select>
+<select id="kind" aria-label="Issue"><option value="">All issues</option></select>
+<input id="query" aria-label="Reference" placeholder="Search reference">
+<button id="save">Export filtered CSV</button></section>
+<main id="stats"></main>
+<section><h2>Exceptions by issue</h2><div id="bars"></div></section>
+<section><h2>Review queue</h2>Largest absolute differences first. Δ = received − expected.
+<table><thead><tr><th>Reference<th>Channel<th>Issue<th>Credits<th>Expected<th>Received<th>Δ INR</tr></thead><tbody id="list"></tbody></table></section>
+<script>
+const rows=DATA_HERE;
+const el=id=>document.getElementById(id);
+const money=n=>(n/100).toLocaleString('en-IN',{style:'currency',currency:'INR'});
+for(const [id,key] of [['channel','channel'],['kind','status']]){
+ for(const value of [...new Set(rows.map(r=>r[key]))].sort()) el(id).add(new Option(value,value));
+ el(id).onchange=render;
+}
+let filtered;
+function render(){
+ const match=(id,v)=>!el(id).value||el(id).value===v;
+ filtered=rows.filter(r=>match('channel',r.channel)&&match('kind',r.status)&&r.id.includes(el('query').value.trim().toUpperCase()));
+ const sum=f=>filtered.reduce((s,r)=>s+f(r.delta),0);
+ el('stats').innerHTML=[['Cases',filtered.length],['Shortfall',money(sum(d=>Math.max(-d,0)))],['Surplus',money(sum(d=>Math.max(d,0)))],['Net difference',money(sum(d=>d))]].map(([k,v])=>'<article>'+k+'<strong>'+v+'</strong></article>').join('');
+ const counts={};
+ for(const r of filtered) counts[r.status]=(counts[r.status]||0)+1;
+ el('bars').innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,n])=>'<div class="bar">'+k+'<i style="width:'+100*n/Math.max(...Object.values(counts))+'%"></i><b>'+n+'</b></div>').join('')||'No matching cases';
+ el('list').innerHTML=filtered.map(r=>'<tr>'+[r.id,r.channel,r.status,r.postings,...[r.expected,r.actual,r.delta].map(money)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('');
+}
+el('query').oninput=render;
+el('save').onclick=()=>{
+ const csv=['id,channel,expected_paise,actual_paise,postings,status,delta_paise',...filtered.map(r=>[r.id,r.channel,r.expected,r.actual,r.postings,r.status,r.delta].join(','))].join('\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+ a.download='review.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+render();
+</script></html>
